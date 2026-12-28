@@ -26,7 +26,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
-/** Standalone regression suite; run with test-classes, classes and libs/spigot.jar. */
+/** Standalone regression suite; run with test-classes, classes and provided runtime JARs. */
 public final class PersistenceRegression {
     private static final Logger LOG = Logger.getLogger("persistence-test");
 
@@ -124,10 +124,14 @@ public final class PersistenceRegression {
         field(Main.class, "effectKillMap").set(main, effects);
         field(Main.class, "instance").set(null, main);
         Plugin plugin = proxy(Plugin.class, (p, m, a) -> m.getName().equals("isEnabled") ? true : null);
-        PluginManager manager = proxy(PluginManager.class, (p, m, a) -> m.getName().equals("getPlugin") ? plugin : null);
+        PluginManager manager = proxy(PluginManager.class, (p, m, a) -> switch (m.getName()) {
+            case "getPlugin" -> plugin;
+            case "getDefaultPermissions" -> java.util.Collections.emptySet();
+            default -> null;
+        });
         // The legacy Server interface has two binary-compatible getOnlinePlayers
         // signatures that Java dynamic proxies cannot implement together.
-        Class<?> serverType = Class.forName("org.bukkit.craftbukkit.v1_7_R4.CraftServer");
+        Class<?> serverType = Class.forName("org.bukkit.craftbukkit.v1_8_R3.CraftServer");
         Server server = (Server) unsafe.allocateInstance(serverType);
         field(serverType, "pluginManager").set(server, manager);
         field(Bukkit.class, "server").set(null, server);
@@ -231,7 +235,7 @@ public final class PersistenceRegression {
         private DummyEffect() { super("unused", null, null, null); }
         @Override public void update(User user) { }
     }
-    public static final class TestPlayer extends org.bukkit.craftbukkit.v1_7_R4.entity.CraftPlayer {
+    public static final class TestPlayer extends org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer {
         UUID id;
         String username;
         private TestPlayer() { super(null, null); }

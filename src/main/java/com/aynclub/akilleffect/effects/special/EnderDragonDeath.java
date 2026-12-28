@@ -4,20 +4,21 @@ import com.aynclub.akilleffect.Main;
 import com.aynclub.akilleffect.effect.MainEffectKill;
 import com.aynclub.akilleffect.utils.MatchAudience;
 import com.aynclub.akilleffect.utils.User;
-import net.minecraft.server.v1_7_R4.EntityEnderDragon;
-import net.minecraft.server.v1_7_R4.Packet;
-import net.minecraft.server.v1_7_R4.PacketPlayOutEntityDestroy;
-import net.minecraft.server.v1_7_R4.PacketPlayOutNamedSoundEffect;
-import net.minecraft.server.v1_7_R4.PacketPlayOutSpawnEntityLiving;
-import net.minecraft.server.v1_7_R4.PacketPlayOutWorldParticles;
-import net.minecraft.server.v1_7_R4.PlayerConnection;
-import org.bukkit.Effect;
+import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
+import com.github.retrooper.packetevents.protocol.entity.data.EntityDataTypes;
+import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes;
+import com.github.retrooper.packetevents.protocol.particle.Particle;
+import com.github.retrooper.packetevents.protocol.particle.type.ParticleTypes;
+import com.github.retrooper.packetevents.util.Vector3d;
+import com.github.retrooper.packetevents.util.Vector3f;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDestroyEntities;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerParticle;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSpawnLivingEntity;
+import io.github.retrooper.packetevents.util.SpigotReflectionUtil;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
-import org.bukkit.craftbukkit.v1_7_R4.CraftSound;
-import org.bukkit.craftbukkit.v1_7_R4.CraftWorld;
-import org.bukkit.craftbukkit.v1_7_R4.entity.CraftPlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
@@ -28,6 +29,8 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class EnderDragonDeath extends MainEffectKill {
@@ -66,17 +69,19 @@ public final class EnderDragonDeath extends MainEffectKill {
             return;
         }
 
-        // Serialize a detached dragon. The client runs the death animation from its zero health.
-        EntityEnderDragon dragon = new EntityEnderDragon(((CraftWorld) origin.getWorld()).getHandle());
-        dragon.setPositionRotation(origin.getX(), origin.getY(), origin.getZ(), origin.getYaw(), 0.0F);
-        dragon.setHealth(0.0F);
-        Packet spawn = new PacketPlayOutSpawnEntityLiving(dragon);
+        // Zero health at spawn starts the death animation without adding a dragon to the world.
+        int entityId = SpigotReflectionUtil.generateEntityId(origin.getWorld());
+        UUID dragon = UUID.randomUUID();
+        Consumer<Player> spawn = viewer -> PacketEvents.getAPI().getPlayerManager().sendPacket(viewer,
+                new WrapperPlayServerSpawnLivingEntity(entityId, dragon, EntityTypes.ENDER_DRAGON,
+                        position(origin), origin.getYaw(), 0.0F, 0.0F, new Vector3d(0, 0, 0),
+                        List.of(new EntityData<>(6, EntityDataTypes.FLOAT, 0.0F))));
 
         // Match the vanilla explosion used by the TNT kill effect with client-only packets.
         ThreadLocalRandom random = ThreadLocalRandom.current();
         float tntPitch = (1.0F + (random.nextFloat() - random.nextFloat()) * 0.2F) * 0.7F;
-        Packet tntSound = soundAt(deathLocation, Sound.EXPLODE, 4.0F, tntPitch);
-        Packet tntBurst = explosionAt(deathLocation);
+        Consumer<Player> tntSound = soundAt(deathLocation, Sound.EXPLODE, 4.0F, tntPitch);
+        Consumer<Player> tntBurst = explosionAt(deathLocation);
         for (Iterator<Player> iterator = viewers.iterator(); iterator.hasNext();) {
             Player viewer = iterator.next();
             sendPacket(viewer, tntSound);
@@ -89,7 +94,7 @@ public final class EnderDragonDeath extends MainEffectKill {
             return;
         }
 
-        active.put(match, new Animation(audience, origin, viewers, dragon.getId()));
+        active.put(match, new Animation(audience, origin, viewers, entityId));
         if (ticker == null) {
             ticker = Main.getInstance().getServer().getScheduler().runTaskTimer(Main.getInstance(), this::tick, 1L, 1L);
         }
@@ -115,26 +120,26 @@ public final class EnderDragonDeath extends MainEffectKill {
         active.clear();
     }
 
-    private static Packet soundAt(Location location, Sound sound, float volume, float pitch) {
-        return new PacketPlayOutNamedSoundEffect(CraftSound.getSound(sound),
-                location.getX(), location.getY(), location.getZ(), volume, pitch);
+    private static Vector3d position(Location location) {
+        return new Vector3d(location.getX(), location.getY(), location.getZ());
     }
 
-    private static Packet explosionAt(Location location) {
-        return new PacketPlayOutWorldParticles(Effect.EXPLOSION_HUGE.getName(),
-                (float) location.getX(), (float) location.getY(), (float) location.getZ(), 0, 0, 0, 0, 1);
+    private static Consumer<Player> soundAt(Location location, Sound sound, float volume, float pitch) {
+        return viewer -> viewer.playSound(location, sound, volume, pitch);
     }
 
-    private static boolean sendPacket(Player player, Packet packet) {
-        if (!(player instanceof CraftPlayer)) {
-            return false;
-        }
+    private static Consumer<Player> explosionAt(Location location) {
+        return viewer -> PacketEvents.getAPI().getPlayerManager().sendPacket(viewer,
+                new WrapperPlayServerParticle(new Particle<>(ParticleTypes.EXPLOSION_EMITTER), false,
+                        position(location), new Vector3f(0, 0, 0), 0, 1));
+    }
+
+    private static boolean sendPacket(Player player, Consumer<Player> send) {
         try {
-            PlayerConnection connection = ((CraftPlayer) player).getHandle().playerConnection;
-            if (connection == null || connection.isDisconnected()) {
+            if (!player.isOnline()) {
                 return false;
             }
-            connection.sendPacket(packet);
+            send.accept(player);
             return true;
         } catch (RuntimeException ignored) {
             // A closing connection must not interrupt other recipients or the kill handler.
@@ -146,14 +151,15 @@ public final class EnderDragonDeath extends MainEffectKill {
         private final MatchAudience audience;
         private final Location origin;
         private final List<Player> viewers;
-        private final Packet destroy;
+        private final Consumer<Player> destroy;
         private int age;
 
         private Animation(MatchAudience audience, Location origin, List<Player> viewers, int entityId) {
             this.audience = audience;
             this.origin = origin;
             this.viewers = viewers;
-            this.destroy = new PacketPlayOutEntityDestroy(entityId);
+            this.destroy = viewer -> PacketEvents.getAPI().getPlayerManager().sendPacket(viewer,
+                    new WrapperPlayServerDestroyEntities(entityId));
         }
 
         private boolean advance() {
@@ -184,7 +190,7 @@ public final class EnderDragonDeath extends MainEffectKill {
             return origin.clone().add(0, age * RISE_PER_TICK, 0);
         }
 
-        private void broadcast(Packet packet) {
+        private void broadcast(Consumer<Player> packet) {
             for (Player viewer : viewers) {
                 sendPacket(viewer, packet);
             }
