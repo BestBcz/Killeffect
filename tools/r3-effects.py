@@ -135,8 +135,10 @@ if __name__ == '__main__':
     args.jar = smoke.JAR
     args.audit = args.velocity = args.no_compression = False
     args.plugin = [smoke.ROOT/'reference-1.8/plugins'/name for name in
-                   ('ViaVersion-5.13.2.jar', 'ViaBackwards-5.13.2.jar', 'ViaRewind-4.2.1.jar',
-                    'packetevents-spigot-2.15.1.jar')]
+                   ('ViaVersion-5.13.2.jar', 'ViaBackwards-5.13.2.jar', 'ViaRewind-4.2.1.jar')]
+    from packet_stack import PROVIDER, TARGET, verify
+    verify()
+    args.plugin.append(TARGET/PROVIDER)
     args.plugin.append(Path('target/aKilleffect-1.0-SNAPSHOT.jar'))
     (smoke.ROOT/'target/r3-smoke').mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:

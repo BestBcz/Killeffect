@@ -45,7 +45,7 @@
         <dependency>
             <groupId>net.hylist</groupId>
             <artifactId>packetevents-runtime</artifactId>
-            <version>2.15.1</version>
+            <version>2.14.1-micet-addb80e</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>
