@@ -46,7 +46,9 @@ public class Music extends MainEffectKill {
                     return;
                 }
                 world.playSound(base, SOUNDS[step], 0.9F, PITCHES[step]);
-                Particle.play(base.clone().add(0.0D, 1.1D + (step * 0.15D), 0.0D), Effect.NOTE, step * 3);
+                // With count zero the client uses offsetX * speed as the note's hue (note / 24).
+                Particle.play(base.clone().add(0.0D, 1.1D + step * 0.15D, 0.0D), Effect.NOTE,
+                        0, 0, step * 3 / 24.0F, 0, 0, 1, 0);
                 step++;
             }
         }.runTaskTimer(Main.getInstance(), 0L, 6L);

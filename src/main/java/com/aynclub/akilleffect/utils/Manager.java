@@ -2,6 +2,7 @@ package com.aynclub.akilleffect.utils;
 
 import com.aynclub.akilleffect.Main;
 import com.aynclub.akilleffect.effect.MainEffectKill;
+import com.aynclub.akilleffect.effect.color.Black2;
 import com.aynclub.akilleffect.effect.item.DropDiamond;
 import com.aynclub.akilleffect.effect.item.DropFlowers;
 import com.aynclub.akilleffect.effect.item.DropSoup;
@@ -19,7 +20,10 @@ import com.aynclub.akilleffect.effect.sound.Lightning;
 import com.aynclub.akilleffect.effect.sound.Music;
 import com.aynclub.akilleffect.effect.sound.Thunder;
 import com.aynclub.akilleffect.effect.special.EnderDragonDeath;
+import com.aynclub.akilleffect.effect.special.Meteorite;
+import com.aynclub.akilleffect.effect.special.Satan;
 import com.aynclub.akilleffect.effect.special.SnowFall;
+import com.aynclub.akilleffect.effect.special.Squid;
 import com.aynclub.akilleffect.effect.special.Tornado;
 import com.aynclub.akilleffect.effect.visual.FireTrail;
 import com.aynclub.akilleffect.utils.config.YAMLUtils;
@@ -131,6 +135,14 @@ public class Manager {
                 return "&9雷暴";
             case "enderdragon":
                 return "&5末影龙陨落";
+            case "squid":
+                return "&3鱿鱼升空";
+            case "satan":
+                return "&c撒旦";
+            case "meteorite":
+                return "&6陨石";
+            case "black2":
+                return "&8浓烟环";
             case "music":
                 return "&a音符";
             case "firetrail":
@@ -153,7 +165,7 @@ public class Manager {
             case "wave":
                 return Arrays.asList("&7释放向上扩散的冰雪水波。", "&7粒子会环绕击杀位置升起。");
             case "frostflame":
-                return Arrays.asList("&7召唤一圈上升的冰蓝火焰。", "&7冷冽又利落。");
+                return Arrays.asList("&7五道火焰环绕击杀点升起，", "&7在上方汇聚消散。");
             case "tnt":
                 return Arrays.asList("&7在击杀位置播放巨型爆炸特效。", "&7不会破坏方块。");
             case "tntbreak":
@@ -218,7 +230,11 @@ public class Manager {
                 new Thunder(),
                 new Music(),
                 new FireTrail(),
-                new EnderDragonDeath()));
+                new EnderDragonDeath(),
+                new Squid(),
+                new Satan(),
+                new Meteorite(),
+                new Black2()));
 
         for (MainEffectKill effectKill : MainEffectKill.instanceList) {
             MainEffectKill.effectList.add(effectKill.getClass());

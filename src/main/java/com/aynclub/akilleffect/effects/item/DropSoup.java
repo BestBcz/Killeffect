@@ -1,49 +1,11 @@
 package com.aynclub.akilleffect.effect.item;
 
-import org.bukkit.inventory.ItemStack;
-
-import com.aynclub.akilleffect.Main;
-import com.aynclub.akilleffect.effect.MainEffectKill;
-import com.aynclub.akilleffect.utils.ItemFactory;
-import com.aynclub.akilleffect.utils.Particle;
-import com.aynclub.akilleffect.utils.User;
-import com.aynclub.akilleffect.utils.Utils;
-import com.aynclub.akilleffect.utils.config.YAMLUtils;
-import org.bukkit.Bukkit;
 import org.bukkit.Effect;
 import org.bukkit.Material;
-import org.bukkit.entity.Item;
-import org.bukkit.util.Vector;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Random;
-import java.util.UUID;
-
-public class DropSoup extends MainEffectKill {
-
-    Random r = new Random();
-    ArrayList<Item> items = new ArrayList<Item>();
-
+public class DropSoup extends DropEffect {
     public DropSoup() {
-        super("dropsoup", YAMLUtils.get("messages").getFile().exists() ? ((String) Utils.gfc("messages", "effectKill.dropsoup.name")) : ("&c蘑菇汤喷洒"), new ArrayList<String>(Arrays.asList("&7在敌人倒下的位置喷出一圈蘑菇汤。", "&7短暂展示后会自动消失。")), new ItemStack(Material.MUSHROOM_SOUP));
-    }
-
-    @Override
-    public void update(User user) {
-        for (int i = 0; i < 30; i++) {
-            Item ITEM = user.getPlayer().getWorld().dropItem(user.getPlayer().getLocation(), ItemFactory.create(Material.MUSHROOM_SOUP, (byte) 0, UUID.randomUUID().toString()));
-            ITEM.setPickupDelay(300);
-            items.add(ITEM);
-            ITEM.setVelocity(new Vector(r.nextDouble() - 0.5D, r.nextDouble() / 2.0D, r.nextDouble() - 0.5D));
-        }
-        Bukkit.getScheduler().runTaskLater(Main.getInstance(), new Runnable() {
-            public void run() {
-                for (Item i : items) {
-                    Particle.play(i.getLocation(), Effect.CLOUD);
-                    i.remove();
-                }
-            }
-        }, 50L);
+        super("dropsoup", "&c蘑菇汤喷洒", Material.MUSHROOM_SOUP, Effect.CLOUD,
+                "&7在敌人倒下的位置喷出一圈蘑菇汤。", "&7短暂展示后会自动消失。");
     }
 }

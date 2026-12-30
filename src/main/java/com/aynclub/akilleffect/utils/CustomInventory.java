@@ -5,6 +5,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
@@ -24,28 +25,33 @@ public class CustomInventory implements Listener {
     private Inventory inventory;
     private final JavaPlugin javaPlugin;
     private boolean closable = true;
-    private final String inventoryTitle;
+    private boolean listening;
     private Consumer<InventoryClickEvent> clickEvent = event -> {
     };
 
     public CustomInventory(JavaPlugin javaPlugin, String inventoryName, boolean save, InventoryHolder inventoryHolder, String inventoryTitle, int inventorySize) {
-        this(javaPlugin, inventoryName, inventoryTitle);
+        this(javaPlugin, inventoryName);
         this.inventory = Bukkit.createInventory(inventoryHolder, inventorySize, inventoryTitle);
         if (save) customInventories.put(inventoryName, this);
     }
 
     public CustomInventory(JavaPlugin javaPlugin, String inventoryName, boolean save, Inventory inventory) {
-        this(javaPlugin, inventoryName, inventory.getTitle());
+        this(javaPlugin, inventoryName);
         this.inventory = inventory;
         if (save) customInventories.put(inventoryName, this);
     }
 
-    private CustomInventory(JavaPlugin javaPlugin, String inventoryName, String inventoryTitle) {
+    private CustomInventory(JavaPlugin javaPlugin, String inventoryName) {
         if (customInventories.containsKey(inventoryName))
             throw new IllegalArgumentException(inventoryName + " already exists.");
         this.javaPlugin = javaPlugin;
-        this.inventoryTitle = inventoryTitle;
+        listen();
+    }
+
+    private void listen() {
+        if (listening) return;
         Bukkit.getPluginManager().registerEvents(this, javaPlugin);
+        listening = true;
     }
 
     public static CustomInventory getCustomInventory(String inventoryName) {
@@ -68,15 +74,21 @@ public class CustomInventory implements Listener {
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
         final Inventory closedInventory = event.getInventory();
-        if (closedInventory.getTitle().equalsIgnoreCase(this.inventory.getTitle()))
-            if (!this.closable)
-                Bukkit.getServer().getScheduler().scheduleSyncDelayedTask(this.javaPlugin, () -> event.getPlayer().openInventory(closedInventory), 5);
+        if (!closedInventory.equals(inventory)) return;
+        if (!closable) {
+            Bukkit.getServer().getScheduler().scheduleSyncDelayedTask(javaPlugin, () -> event.getPlayer().openInventory(closedInventory), 5);
+        } else if (!customInventories.containsValue(this)
+                && closedInventory.getViewers().stream().allMatch(event.getPlayer()::equals)) {
+            // The kill-effect menu is built per opening. Do not retain its icons or callbacks forever.
+            HandlerList.unregisterAll(this);
+            listening = false;
+        }
     }
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {
         if (event.getWhoClicked() != null && event.getWhoClicked() instanceof Player &&
-                event.getInventory() != null && event.getInventory().getTitle().equalsIgnoreCase(this.inventoryTitle) &&
+                inventory.equals(event.getInventory()) &&
                 event.getCurrentItem() != null && event.getCurrentItem().getType() != Material.AIR) {
             event.setCancelled(true);
             this.clickEvent.accept(event);
@@ -171,6 +183,7 @@ public class CustomInventory implements Listener {
     }
 
     public void open(Player... players) {
+        listen();
         for (Player player : players)
             player.openInventory(inventory);
     }
