@@ -114,6 +114,8 @@ main>* {max-width:1480px;margin-inline:auto}
 #source {font-size:12px;overflow-wrap:anywhere}
 .summary p,dialog p {color:#cdd3df;line-height:1.8;font-size:14px;margin:9px 0}
 #diff {color:var(--muted)}
+#related {display:flex;flex-wrap:wrap;gap:6px}
+#related button {color:var(--accent);font-size:13px;min-height:30px}
 #decisions {display:flex;gap:8px;margin-bottom:11px}
 #decisions button {flex:1;font-size:14px;padding:0 6px}
 [data-vote=keep],.keep {--vote:var(--accent)}
@@ -235,9 +237,9 @@ dialog::backdrop {background:#000a}
     <strong>Killeffect</strong><h1>击杀特效审核</h1>
   </div>
   <div class="actions">
-    <div class="progress"><label for="done" id="count"></label><progress id="done" max="29" value="0"></progress></div>
+    <div class="progress"><label for="done" id="count"></label><progress id="done" max="44" value="0"></progress></div>
     <button id="guide" data-icon="info" class="icon" aria-label="预览说明" title="预览说明"></button>
-    <button id="export" data-icon="download" class="primary">导出审核单</button>
+    <button id="export" data-icon="download" class="primary"><span id="exportLabel">导出审核单</span></button>
   </div>
 </header>
 <div id="studio">
@@ -246,7 +248,7 @@ dialog::backdrop {background:#000a}
       <div class="library"><strong>特效库</strong><span id="matches"></span></div>
       <label class="search"><span data-icon="search"></span><input type="search" id="query" placeholder="查找名称、类名或 ID" aria-label="搜索特效"></label>
       <div class="tabs" aria-label="按当前状态筛选">
-        <button data-tab="all">全部</button><button data-tab="missing">已移除</button><button data-tab="live">现有</button>
+        <button data-tab="live">现有</button><button data-tab="reviewed">新增</button><button data-tab="missing">已移除</button><button data-tab="all">全部</button>
       </div>
       <select id="filter" aria-label="按历史或审核进度筛选">
         <option value="">所有来源及进度</option><option value="pending">待审核</option><option value="done">已审核</option>
@@ -301,6 +303,7 @@ dialog::backdrop {background:#000a}
         <div class="label"><h3>实现说明</h3><code id="source"></code></div>
         <p id="desc"></p>
         <p id="diff"></p>
+        <div id="related"></div>
       </section>
       <section class="review">
         <div class="label"><h3>审核意见</h3><span id="picked"></span></div>
@@ -322,12 +325,13 @@ dialog::backdrop {background:#000a}
   <p>按每秒 20 tick 模拟。地面方格边长 1 格，中心十字是击杀点。时间轴包含粒子消散的预留时间，细线标记关键事件。切换标签页时会暂停计时。</p>
   <p>玩家视角以 1.62 格眼高和 70° 垂直视场角，从距击杀点 3 格处观察。拖动画面转头，滚轮调距离。看到局部或挡住视线时，可以切回全景。夜视自动使用暗背景。可选的倒地人偶只用于比例和遮挡参照，实际死亡与重生由服务器处理。</p>
   <p>轨迹、发射数及关键时刻依据源码。贴图、光照、物理、客户端粒子寿命、实体姿态和声音为近似示意。原型只演示源码意图。未加载游戏资源，未模拟网络、观众筛选或服务器负载。</p>
-  <p>点击审核选项时会记录当前显示的版本。切换版本后再次选择可更新，重复点击同一选择可撤销。备注按特效 ID 共用。记录只存于当前浏览器，请及时导出 Markdown。审核不会改动插件。</p>
+  <p>“现有”列出菜单里的 44 项。“新增”只看本批 20 项。“全部”还包括已移除的 5 个历史选项。进度和导出范围跟随这四个分组，搜索和下拉筛选不改变导出范围。</p>
+  <p>点击审核选项时会记录当前显示的版本。切换版本后再次选择可更新，重复点击同一选择可撤销。备注按存档 ID 独立保存。记录只存于当前浏览器，请及时导出 Markdown。审核不会改动插件。</p>
   <div class="pack"><label for="atlas">可选 · 使用自己的 1.8 粒子图集</label>
     <p>选择 16 × 16 格的 particles.png，仅在本页替换对应粒子。刷新后恢复默认。</p>
     <input type="file" id="atlas" accept="image/png"><p id="atlasStatus" role="status"></p>
   </div>
-  <p>历史快照包括 <code>f14bffb</code>（原 1.8）、<code>15b566f</code>（1.7 删前）、<code>8b44186</code>（删减）及 <code>6ba2669</code>（审核基线）。工作区已恢复 4 项，共启用 24 项。修复版可与旧版逐帧对照，连杀演示会在第 12 tick 再触发一次。</p>
+  <p>历史快照包括 <code>f14bffb</code>（原 1.8）、<code>15b566f</code>（1.7 删前）、<code>8b44186</code>（删减）、<code>6ba2669</code>（审核基线）及 <code>251f3b9</code>（恢复 4 项）。连杀演示会在第 12 tick 再触发一次。</p>
 </dialog>
 <div id="toast" role="status" hidden></div>
 <script>
@@ -341,22 +345,48 @@ function randomSource(seed) {
   return () => ((state = (Math.imul(1664525,state) + 1013904223) >>> 0) / 4294967296);
 }
 // IDs are the super(...) keys stored by the plugin, independent of display names and packages.
-const refs = {fix:'工作区', combo:'工作区', now:'6ba2669', old:'f14bffb', idea:'f14bffb', port:'15b566f', wool:'51a63bf',
+const refs = {live:'工作区', fix:'工作区', combo:'工作区', now:'6ba2669', old:'f14bffb', idea:'f14bffb', port:'15b566f', wool:'51a63bf',
   mid:'0d2d77c', dragon:'0cd0c11', high:'042737c', redo:'9b77301'};
-const tags = {fix:'修复版', combo:'连杀演示', now:'1.8.8 基线', old:'原版 1.8', idea:'未接入原型', port:'1.7 删前',
+const tags = {live:'插件版', fix:'修复版', combo:'连杀演示', now:'1.8.8 基线', old:'原版 1.8', idea:'未接入原型', port:'1.7 删前',
   wool:'初版', mid:'1.7 中期', dragon:'初版', high:'调低前', redo:'1.7 重写'};
-const groups = {restored:'本次恢复',missing:'已移除', rewrite:'重写回归', added:'全新加入', port:'原型接入', kept:'原版沿用'};
+const groups = {reviewed:'本次新增',restored:'本次恢复',missing:'已移除', rewrite:'重写回归', added:'全新加入', port:'原型接入', kept:'原版沿用'};
 const adapted = ['firework','rainbow','spiral','music','thunder','firetrail','lightningvisual','nightvision'];
 const catalog = [];
 function entry(id, title, file, group, diff, variants) {
   const versions = Object.entries(variants).map(([mode,desc]) => ({mode, desc, ref:refs[mode], tag:tags[mode]}));
   const remove = group==='missing', cut=remove || group==='restored' || group==='rewrite', port=adapted.includes(id);
-  const flags = [remove?'missing':'live',cut?'cut':'',port?'port':'',group==='added'||group==='rewrite'?'added':'',
+  const flags = group==='reviewed'?['live','reviewed']:[remove?'missing':'live',cut?'cut':'',port?'port':'',group==='added'||group==='rewrite'?'added':'',
     group!=='added'?'before':'',group!=='added'&&!port?'old':'',group==='kept'||group==='port'?'after':''];
   if(group==='restored')flags.push('restored');
   if(variants.fix||variants.combo)flags.push('fixed');
   catalog.push({id,title,file,group,diff,versions,remove,flags});
 }
+const related = [['rainbow','rainbowburst'],['bloodhelix','bloodbloom','frostflame']];
+const attackInfo = '从击杀点沿来袭方向水平延伸。切到玩家视角可以从击杀者的位置看过去。';
+for(const [id,title,file,desc,diff] of [
+  ['pentagon','五芒星阵','Pentagon','前 4 tick 画出红色五芒星，接下来 4 tick 补齐金色外框。画完后在地面保留 3 秒。','半径 2.48 格。第 8 至 67 tick 分段刷新，之后粒子自然淡出。'],
+  ['dragon','龙息','DragonBreath','八股火焰在 12 tick 内向前喷出 3.4 格，越远越分散。',attackInfo],
+  ['dna','基因双螺旋','Dna','两条火焰链由红粉和水纹连接，延伸 15 格后从起点重画，共 80 tick。',attackInfo],
+  ['treasure','宝藏爆裂','Treasure','48 片钻石、金锭、铁锭和绿宝石碎片向上飞散。第 4 tick 补一圈金色星光。','每个金色光点上方还有一颗向上飘的白色火星。'],
+  ['bloodhelix','血色螺旋','BloodHelix','两条收尖的红色螺旋同时出现。每 3 tick 整体转动 22.5°，共 24 轮。','完整螺旋从第一帧就能看到。血色绽放和冰焰另有独立选项。'],
+  ['bloodbloom','血色绽放','BloodBloom','深浅两股红粉盘旋上升，在第 18 tick 汇合，绽开 28 片红石碎片。','保留了审核时改良版的上升和顶端爆裂。'],
+  ['disco','迪斯科','Disco','离地 3.5 格的火球投下五道彩光，光束在半径 3 格内扫过地面。','沿用原版时长，每隔 7 tick 一轮，共 12 轮。最后一次发射在第 77 tick。'],
+  ['vortex','火焰漩涡','Vortex','四股火焰绕水平轴旋转，4 秒内推进约 12 格。地面以下的部分会被遮挡。',attackInfo],
+  ['circle','烟云脉冲','SmokePulse','从脚下连续喷出 5 轮云雾和灰烟，每轮各 100 粒，间隔 2 tick。','烟云从中心散开。浓烟环是另一个独立选项。']
+])entry(id,title,file,'reviewed',diff,{live:desc});
+for(const [id,title,desc] of [
+  ['enchanted','附魔符文','500 个附魔符文从击杀点附近闪现。'],
+  ['ender','末影','50 粒传送门紫光与 50 片末地石碎片同时出现。'],
+  ['water','水波','100 道钓鱼水纹向外散开。'],
+  ['cloud','白云','100 团白云从同一个点向四周飘散。'],
+  ['cold','寒霜','浅蓝玻璃、蓝色玻璃、冰块各 50 片，伴随 30 团白雾。'],
+  ['blood','鲜血','280 片红石碎片与 280 粒红石块粉尘同时散开。'],
+  ['rainbowburst','彩虹爆裂','红、橙、黄、黄绿、浅蓝、蓝、紫七色羊毛各 20 片，同时从中心迸开。'],
+  ['fish','鱼群','四种鱼的碎片各 20 片，伴随 100 道水纹。'],
+  ['christmas','圣诞节','雪块、红色羊毛、小麦和苹果各 50 片。'],
+  ['halloween','万圣节','50 片南瓜碎片和 50 片枯枝碎片。'],
+  ['valentinesday','情人节','10 颗爱心从红色玻璃板和红羊毛碎片中升起，两种碎片各 50 片。']
+])entry(id,title,'ParticleBurst','reviewed',id==='rainbowburst'?'原有的彩虹保留三层粉尘环。两项可以分别选择和备注。':'在击杀点上方 1 格触发，只显示粒子。',{live:desc});
 entry('squid','鱿鱼升空','Squid','restored','修复版直接发送乘客坐标，保留 1.8 的起点与尾焰高度。实体生成限制不会让鱿鱼提前消失。',{
   fix:'从脚面上方约 0.18 格开始，每 tick 上升半格。第 20 tick 在离地 9.2 格处播放巨型爆炸与音效，随即清除鱿鱼。',
   old:'隐形盔甲架从地下 1.3 格起步，载着鱿鱼每 tick 升高 0.5 格。支架下方拖出火焰，约 1 秒后在空中炸开。',
@@ -448,6 +478,19 @@ function sourceClass(e,v) {
 const wool = ['#e4e7e7','#ed8531','#bd4fc9','#5ba4d3','#f5cc38','#78ba2d','#f292af','#515457',
  '#a0a5a6','#298a97','#853dc4','#3949b6','#805331','#546d23','#ba2f29','#292930'];
 const {sin,cos,PI,exp,floor,sqrt,pow,abs} = Math;
+// Each row gives particle, count, spread, speed and optional fragment palettes.
+const bursts={
+  enchanted:[['glyph',500,.5,.1]],
+  ender:[['portal',50,.1,.1],['debris',50,.3,.1,['#e0dfae']]],
+  water:[['wake',100,.5,.1]],cloud:[['cloud',100,0,.1]],
+  cold:[['debris',50,.3,.1,[wool[3],wool[11],'#82cbff']],['cloud',30,0,.1]],
+  blood:[['debris',280,.2,.1,['#f71b28','#a50011']]],
+  rainbowburst:[['debris',20,.5,.1,[14,1,4,5,3,11,10].map(i=>wool[i])]],
+  fish:[['debris',20,.3,.1,['#76aeab','#ef775e','#f99533','#e1c640']],['wake',100,.3,.05]],
+  christmas:[['debris',50,.3,.1,['#eef9ff',wool[14],'#e8b552','#ee3732']]],
+  halloween:[['debris',50,.3,.1,['#e27710','#795438']]],
+  valentinesday:[['heart',10,.3,.1],['debris',50,.3,.1,['#e74551',wool[14]]]]
+};
 function makeClip(id,mode,seed) {
   const r=randomSource(seed), rand=(range=1)=>(r()*2-1)*range;
   const normal=()=>sqrt(-2*Math.log(1-r()))*cos(TAU*r());
@@ -464,6 +507,9 @@ function makeClip(id,mode,seed) {
     const a=r(), b=r(), u=r();
     let life=16,size=.18;
     switch(kind){
+      case 'glyph':life=22+floor(12*a);size=.16+.05*b;break;
+      case 'portal':life=25+floor(10*a);size=.15+.09*b;break;
+      case 'wake':life=7+floor(8*a);size=.16+.09*b;break;
       case 'flame': life=8+floor(8/(.2+.8*a));size=.18+.09*b;break;
       case 'tiny': life=16+30*a;size=.064+.056*b;break;
       case 'smoke':case 'large': life=floor(8/(.25+.75*a))*(kind==='large'?1.7:1);size=(kind==='large'?.72:.30)*(.8+.45*b);break;
@@ -503,7 +549,109 @@ function makeClip(id,mode,seed) {
     }
   }
   const idea=mode==='idea',old=mode==='old',fixed=mode==='fix';
-  switch(id) {
+  if(bursts[id]){
+    const timing={enchanted:[37,12],ender:[38,8],water:[18,4],cloud:[45,12],cold:[45,6],fish:[32,4]};
+    const [duration,focus]=timing[id]||[32,5];
+    frame(duration,focus,1.25,id==='enchanted'?5.8:5.25);
+    for(const [kind,n,spread,speed,colors=['']] of bursts[id])for(const col of colors){
+      if(kind==='debris')chips(0,0,1,0,col,n,spread,speed);
+      else for(let i=0;i<n;i++)emit(0,kind,normal()*spread,1+normal()*spread,normal()*spread,'',
+        normal()*speed,normal()*speed,normal()*speed);
+    }
+    cue(0,c.parts.length+' 粒 · 离地 1 格');
+  }else switch(id) {
+    case 'pentagon':{
+      frame(84,17,.18,6.8,54,0);
+      cue(0,'绘制五芒星');cue(4,'4 t · 金色外框');cue(8,'8 t · 完整保留 3 秒');cue(68,'68 t · 停止刷新');
+      function line(t,i,step,n,col){
+        const a=TAU*i/5,b=TAU*(i+step)/5;
+        for(let j=0;j<n;j++){
+          const u=j/n;
+          emit(t+floor(4*u),'dust',2.48*(sin(a)*(1-u)+sin(b)*u),.1,-2.48*(cos(a)*(1-u)+cos(b)*u),col);
+          c.parts.at(-1).size=.17;
+        }
+      }
+      for(let t=0;t<68;t+=4)for(let i=0;i<5;i++){
+        if(t!==4)line(t,i,2,12,'#f21d28');
+        if(t>=4)line(t,i,1,8,'#ffcb42');
+      }break;
+    }
+    case 'dragon':{
+      frame(32,11,1.3,5.8,15,68);c.z=-1.7;
+      cue(0,'沿攻击方向 · 8 股火焰');
+      const arcs=Array.from({length:8},()=>[rand(.11),TAU*r()]);
+      for(let i=0;i<24;i++){
+        const d=i*3.4/23;
+        for(const [slope,a] of arcs)emit(floor(i/2),'flame',-slope*d*d*sin(a),1+d*.12+slope*d*d*cos(a),-d);
+      }break;
+    }
+    case 'dna':case 'vortex':{
+      const vortex=id==='vortex',R=vortex?2:1.5;
+      frame(100,vortex?58:22,1.1,vortex?9.8:11.6,15,74);c.z=vortex?-6:-7.5;
+      cue(0,vortex?'四股火焰 · 向前 12 格':'水平双链 · 向前 15 格');
+      for(let j=0;j<240;j++){
+        const step=vortex?j:j%76,t=floor(j/3),phi=step*PI/(vortex?16:30),d=step*(vortex?.05:.2);
+        function put(f,a,kind,col=''){emit(t,kind,-R*f*cos(a),1-R*f*sin(a),-d,col)}
+        if(vortex){for(let i=0;i<4;i++)put(1,phi+i*PI/2,'flame');continue}
+        if(j&&step===0)cue(t,t+' t · 从起点重画');
+        put(1,phi,'flame');put(-1,phi,'flame');
+        if(step%10===0)for(let k=1;k<=15;k++){
+          put(-k/15,phi,'dust','#ef2328');put(k/15,phi,'wake');
+        }
+      }break;
+    }
+    case 'treasure':{
+      frame(32,7,1.2,5.7,17);cue(0,'四种矿物 · 48 片');cue(4,'4 t · 金色星光环');
+      for(const col of ['#54fff8','#ffd34e','#edf1f3','#22e789'])for(let i=0;i<12;i++){
+        const a=r()*TAU,v=.06+.105*r();
+        emit(0,'debris',rand(.18),.55+r()*.45,rand(.18),col,v*cos(a),.12+.18*r(),v*sin(a));
+      }
+      for(let i=0;i<24;i++){
+        const a=i*TAU/24;
+        emit(4,'dust',cos(a),.8,sin(a),'#ffd65a');
+        emit(4,'spark',cos(a),.8,sin(a),'',0,.05,0);
+      }break;
+    }
+    case 'bloodhelix':{
+      frame(90,21,1.55,5.1,11);cue(0,'完整双螺旋 · 每 3 tick 旋转');
+      for(let k=0;k<24;k++)for(let i=0;i<32;i++){
+        const d=i*PI/16,a=d+(k+1)*PI/8,R=.2*(TAU-d);
+        for(const s of [1,-1])emit(3*k,'dust',s*cos(a)*R,d*.5,s*sin(a)*R,'#ec1424');
+      }break;
+    }
+    case 'bloodbloom':{
+      frame(44,17,1.55,5.1,11);cue(0,'两股红粉 · 逐步收拢');
+      for(let j=0;j<54;j++)for(let k=0;k<2;k++){
+        const d=j/53,a=d*TAU*1.4+k*PI,R=1.26*(1-d);
+        emit(floor(j/3),'dust',cos(a)*R,.12+d*2.74,sin(a)*R,k?'#fa3b35':'#af1025');
+      }
+      cue(18,'18 t · 顶端绽放');chips(18,0,2.85,0,'#ff3346',28,.1,.085);break;
+    }
+    case 'disco':{
+      frame(104,15,1.9,6.2,14,26);
+      const colors=['#ff6345','#ffd747','#77ffba','#5adbff','#a08bff'];
+      for(let j=0;j<12;j++){
+        const t=7*j;
+        cue(t,'第 '+(j+1)+' / 12 轮 · 五道光束');
+        for(let i=0;i<5;i++)for(let k=1;k<=15;k++){
+          const a=i*TAU/5+j*.43,f=k/15;
+          emit(t,'dust',3*cos(a)*f,3.5*(1-f),3*sin(a)*f,colors[i]);
+          c.parts.at(-1).life=7+floor(r()*3);
+        }
+        for(let i=0;i<18;i++){
+          const a=r()*TAU,u=rand(),s=sqrt(1-u*u)*.42;
+          emit(t,'flame',s*cos(a),3.5+u*.42,s*sin(a));
+        }
+      }break;
+    }
+    case 'circle':{
+      frame(50,7,1.1,6.4,15);
+      for(let t=0;t<=8;t+=2){
+        cue(t,'第 '+(1+t/2)+' 轮 · 中心云雾');
+        for(const kind of ['cloud','smoke'])for(let k=0;k<100;k++)
+          emit(t,kind,normal()*.3,normal()*.3,normal()*.3,'',normal()*.1,normal()*.1,normal()*.1);
+      }break;
+    }
     case 'squid':{
       frame(39,10,4.8,13.4,12,26);
       const base=-1.3, seat=old||fixed?1.975*.75:0;
@@ -968,6 +1116,13 @@ pattern('bolt',['.....ww.','....ww..','...ww...','..ww....','.wwwwww.','...www..
 pattern('squid',['..aaaaa..','.abbbbbc.','.abbbbbc.','.abbbbbc.','.awbbwwc.','.aDbcDcc.','.ccccccc.','..c.c.c..','.c..c..c.','c..c.c..c'],{a:'#74abcc',b:'#45739a',c:'#224362',D:'#081630',w:'#fff'});
 pattern('head',['.dddddd.','dddddddd','dggdggdd','gggggggd','gwbgwbgg','gggggggg','dggrrggd','.dddddd.'],{d:'#47293b',g:'#f5bf95',w:'#fff',b:'#2c387b',r:'#a15342'});
 pattern('wing',['r..........r','rr..r..r..rr','rpr.rrrr.rpr','rppprpprpppr','rprrrrrrrrpr','r.r.rwwr.r.r','....rrrr....','.....rr.....'],{r:'#9663d5',p:'#513873',w:'#fdb9ff'});
+pattern('wake',['..bbb..','.bw..b.','b.....b','bw....b','.b...b.','..bbb..'],{b:'#4595de',w:'#acdafa'});
+pattern('portal',['..pp..','.paap.','paawap','pwaapp','.pppp.'],{p:'#8942b2',a:'#db83ff',w:'#f1d5ff'});
+for(const [i,rows] of [
+  ['#####','..#..','..#..','#.#.#','.###.'],['#...#','#.#.#','#####','..#..','.###.'],
+  ['..#..','.#.#.','#...#','.###.','.#.#.'],['#####','#....','###..','#....','#####'],
+  ['....#','..##.','##..#','.#..#','..##.'],['.#.#.','#.#.#','#...#','#...#','..#..']
+].entries())pattern('glyph'+i,rows,{'#':i%2?'#eee3ff':'#d5c0ff'});
 const particleCache=new Map();
 function sprite(kind,index=0,noteColor=''){
   const key=kind+index+noteColor;
@@ -1007,13 +1162,38 @@ function sprite(kind,index=0,noteColor=''){
   }
   particleCache.set(key,s);return s;
 }
+function fragment(col,variant){
+  const key='chip'+col+variant;
+  if(particleCache.has(key))return particleCache.get(key);
+  const tile=surface(4),g=tile.getContext('2d'),pr=randomSource(12+variant);
+  g.fillStyle=col;g.fillRect(0,0,4,4);
+  for(let j=0;j<16;j++){
+    const v=pr();
+    g.fillStyle=v>.65?'rgba(255,255,240,.27)':v<.3?'rgba(20,10,5,.19)':'rgba(255,255,255,.04)';
+    g.fillRect(j%4,floor(j/4),1,1);
+  }
+  g.fillStyle='rgba(15,8,8,.28)';g.fillRect(0,3,4,1);g.fillRect(3,0,1,3);
+  particleCache.set(key,tile);return tile;
+}
 function particle(p,t){
   const age=t-p.t;
   if(age<0||age>=p.life)return;
   const u=age/p.life,b=p.b-.5,a=p.a-.5,j=p.u-.5;
   let x=p.x,y=p.y,z=p.z,size=p.size,alpha=1,col=p.color;
-  const kind=p.kind;
+  let kind=p.kind;
+  if(y<0&&['dna','vortex','dragon'].includes(clip.id))return;
   switch(kind){
+    case 'glyph':
+      kind='glyph'+floor(p.u*6);x+=p.vx*(1-u);z+=p.vz*(1-u);
+      y+=p.vy*(1-u)+1-u**4;alpha=1-.55*u;size*=1-u*.35;break;
+    case 'wake':{
+      const drift=(1-pow(.89,age))/.11;
+      x+=p.vx*drift;y+=p.vy*drift-.005*age*age;z+=p.vz*drift;
+      size*=.65+u;alpha=1-.75*u;break;
+    }
+    case 'portal':
+      x+=p.vx*(1-u*u)*4;z+=p.vz*(1-u*u)*4;y+=p.vy*(1-u*u)+1-u;
+      size*=1-(1-u)**2;alpha=.86;break;
     case 'heart':case 'note':
       y+=(kind==='heart'?.3:.2)*(1-pow(.86,age))/.14;x+=j*.09*u;z+=b*.09*u;
       size*=Math.min(1,.6+age*.36);break;
@@ -1023,11 +1203,13 @@ function particle(p,t){
     case 'swirl':
       x+=age*.055*j;y+=.00095*age*age+.034*age;z+=age*.055*b;alpha=.54;break;
     case 'tiny':y+=age*.032*j;x+=age*.037*b;z+=age*.04*a;col=day?(p.b>.5?'#42454d':'#383a42'):'#92979d';break;
-    case 'large':case 'smoke':case 'cloud':
-      x+=age*(.04*b+p.vx);z+=age*(.04*j+p.vz);
-      y+=kind==='cloud'?age*(.011*j-.0019*age):.0015*age*age+.017*age+age*p.vy;
+    case 'large':case 'smoke':case 'cloud':{
+      const drift=clip.mode==='live'?(1-pow(.89,age))/.11:age;
+      x+=age*.04*b+drift*p.vx;z+=age*.04*j+drift*p.vz;
+      y+=kind==='cloud'?age*(.011*j-.0019*age)+(clip.mode==='live'?drift*p.vy:0):.0015*age*age+.017*age+drift*p.vy;
       size*=Math.min(1,.52+age*.35);
       alpha=(kind==='cloud'?.74:.89)*(1-.47*u);break;
+    }
     case 'snow':x+=.022*j*age;y+=.036*age-.009*age*age;z+=.022*b*age;alpha=.94;break;
     case 'water':case 'lava':{
       const falling=Math.max(0,age-40);
@@ -1045,7 +1227,7 @@ function particle(p,t){
       const k=Math.min(age,(p.vy+sqrt(p.vy*p.vy+Math.max(0,p.y)*.066))/.033);
       x+=p.vx*k;z+=p.vz*k;y+=k*(p.vy-.0165*k);alpha=1-.24*p.a;break;
     }
-    case 'dust':size*=1-.7*u;break;
+    case 'dust':size*=1-.7*u;if(clip.mode==='live')alpha=clamp(1.6-1.4*u,.1,1);break;
   }
   if(y<-.05&&kind==='blast')return;
   y=Math.max(size*.14,y);
@@ -1053,7 +1235,9 @@ function particle(p,t){
   const w=Math.max(1,Math.round(pt.s*size)),X=Math.round(pt.x-w/2),Y=Math.round(pt.y-w/2);
   if(X>W||Y>H||X<-w||Y<-w)return;
   ctx.globalAlpha=alpha;
-  if(kind==='note'){
+  if(kind==='debris'&&clip.mode==='live'){
+    ctx.drawImage(fragment(col,floor(5*p.u)),X,Y,w,w);
+  }else if(kind==='note'){
     ctx.drawImage(sprite(kind,0,col),X,Y,w,w);
   }else if(col&&!(atlas&&kind in sheetTiles)){
     ctx.fillStyle=col;ctx.fillRect(X,Y,w,w);
@@ -1240,7 +1424,23 @@ function thumbnail(e){
     lightning:'bolt',thunder:'bolt',lightningvisual:'bolt',frostflame:'flame',firetrail:'flame',block3:'swirl'})[id]||id;
   const r=randomSource(358);
   const dot=(x,y,s,col)=>{g.fillStyle=col;g.fillRect(x-s/2,y-s/2,s,s)};
-  if(sprites[icon]) {
+  if(e.group==='reviewed'){
+    const sample=makeClip(id,'live',358),a=sample.yaw*rad,b=sample.pitch*rad;
+    const points=[];
+    let extent=1.3;
+    for(const p of sample.parts){
+      const age=sample.focus-p.t;
+      if(age<0||age>p.life||p.y<-.1)continue;
+      const x=p.x+p.vx*age,y=p.y-sample.center+p.vy*age,z=p.z-(sample.z||0)+p.vz*age;
+      const X=cos(a)*x-sin(a)*z,Y=(x*sin(a)+z*cos(a))*sin(b)-y*cos(b);
+      extent=Math.max(extent,abs(X),abs(Y));points.push([p,X,Y]);
+    }
+    for(const [p,x,y] of points){
+      const s=clamp(p.size*34/extent,4,17),X=36+28*x/extent,Y=36+28*y/extent;
+      if(p.color)dot(X,Y,s,p.color);
+      else g.drawImage(sprite(p.kind==='glyph'?'glyph0':p.kind),X-s/2,Y-s/2,s,s);
+    }
+  }else if(sprites[icon]) {
     if(icon==='bolt')dot(36,36,54,id==='lightning'?'#2c4862':id==='thunder'?'#4c4059':'#43505f');
     g.drawImage(sprites[icon],12,12,48,48);
   }else if(['tnt','tntbreak','redstone','woolbreak'].includes(id)){
@@ -1334,7 +1534,7 @@ function playSound({kind,gain,pitch}){
 const storageKey='killeffect-review-6ba2669-v1', reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let records={},persistent=true;
 try {records=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}}catch{persistent=false}
-let current,version,results=[],tab='all',seed=42,toastTimer;
+let current,version,results=[],tab='live',seed=42,toastTimer;
 let tick=0,playing=!reduced,loop=true,last=0,cueText='';
 const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on));
 function notifyUser(msg) {
@@ -1348,11 +1548,15 @@ function save(){
 function decision(e,vote) {
   return ({keep:e.remove?'恢复':'保留',edit:'修改',drop:e.remove?'维持移除':'移除'})[vote]||'待审';
 }
+function reviewScope(){
+  return catalog.filter(e=>tab==='all'||e.flags.includes(tab));
+}
 function updateProgress(){
-  const n=catalog.filter(e=>records[e.id]?.vote).length;
-  $('count').textContent=(window.innerWidth<=420?'':'已审 ')+n+' / '+catalog.length;
-  $('done').value=n;$('pending').disabled=n===catalog.length;
-  $('pending').firstChild.textContent=n===catalog.length?'已全部审核':'下一条待审 ';
+  const scope=reviewScope(),n=scope.filter(e=>records[e.id]?.vote).length;
+  $('count').textContent=(window.innerWidth<=420?'':'已审 ')+n+' / '+scope.length;
+  $('done').max=scope.length;$('done').value=n;$('pending').disabled=n===scope.length;
+  $('pending').firstChild.textContent=n===scope.length?'已全部审核':'下一条待审 ';
+  $('exportLabel').textContent='导出 '+scope.length+' 项';
 }
 function renderReview(){
   const rec=records[current.id]||{};
@@ -1379,13 +1583,13 @@ for(const e of catalog){
 }
 function matching(){
   const f=$('filter').value,query=$('query').value.trim().toLowerCase();
-  return catalog.filter(e=>(tab==='all'||e.flags.includes(tab))&&
+  return reviewScope().filter(e=>
     (!f||(f==='done'||f==='pending'?Boolean(records[e.id]?.vote)===(f==='done'):e.flags.includes(f)))&&
     [e.id,e.title,e.file,e.id==='rainbow'?'RainbowCircle':'',...e.versions.map(v=>sourceClass(e,v))].join(' ').toLowerCase().includes(query));
 }
 function renderList(scroll=true){
   const list=$('library'),y=list.scrollTop,x=list.scrollLeft;
-  $('matches').textContent=results.length+' / '+catalog.length;
+  $('matches').textContent=results.length+' / '+reviewScope().length;
   const content=document.createDocumentFragment();
   for(const [group,label] of Object.entries(groups)){
     const subset=results.filter(e=>e.group===group);
@@ -1421,19 +1625,20 @@ function filterList(prefer=current){
   if(current!==prefer)openEffect(prefer);else renderList();
 }
 function clearFilters(e=current){
-  tab='all';$('filter').value='';$('query').value='';filterList(e);
+  $('filter').value='';$('query').value='';filterList(e);
 }
 function advance(sign){
   if(results.length>1)openEffect(results[(results.indexOf(current)+sign+results.length)%results.length]);
 }
 function nextPending(){
-  const start=results.indexOf(current),whole=catalog.indexOf(current);
-  for(let i=1;i<=results.length;i++){
+  const scope=reviewScope(),start=results.indexOf(current),whole=scope.indexOf(current);
+  for(let i=1;i<results.length;i++){
     const e=results[(start+i)%results.length];if(!records[e.id]?.vote)return openEffect(e);
   }
-  for(let i=1;i<=catalog.length;i++){
-    const e=catalog[(whole+i)%catalog.length];if(!records[e.id]?.vote){clearFilters(e);notifyUser('已切到全部特效');return}
+  for(let i=1;i<scope.length;i++){
+    const e=scope[(whole+i)%scope.length];if(!records[e.id]?.vote){clearFilters(e);notifyUser('已清除搜索和下拉筛选');return}
   }
+  notifyUser('本组只剩当前项待审核');
 }
 function openEffect(e,initial=false){
   const change=current!==e;
@@ -1442,6 +1647,19 @@ function openEffect(e,initial=false){
   $('title').textContent=e.title;$('key').textContent=e.id;
   $('badge').textContent=groups[e.group];$('badge').className=e.remove?'removed':'';
   $('diff').textContent=e.diff;
+  $('related').replaceChildren();
+  const family=related.find(ids=>ids.includes(e.id))||[];
+  for(const id of family){
+    if(id===e.id)continue;
+    const other=catalog.find(item=>item.id===id),link=document.createElement('button');
+    link.textContent='查看'+other.title;
+    link.onclick=()=>{
+      if(!reviewScope().includes(other))tab='live';
+      clearFilters(other);
+      if(version!==other.versions[0])openVersion(other.versions[0]);
+    };
+    $('related').append(link);
+  }
   try{history.replaceState(null,'','#'+e.id)}catch{}
   renderList();
   const requested=e.versions.find(v=>v.mode===records[e.id]?.mode);
@@ -1571,7 +1789,7 @@ $('atlas').onchange=async()=>{
 };
 $('query').oninput=()=>filterList();$('filter').onchange=()=>filterList();
 $('clear').onclick=()=>clearFilters();
-all('[data-tab]').forEach(el=>el.onclick=()=>{tab=el.dataset.tab;$('filter').value='';filterList()});
+all('[data-tab]').forEach(el=>el.onclick=()=>{tab=el.dataset.tab;clearFilters()});
 $('prev').onclick=()=>advance(-1);$('next').onclick=()=>advance(1);
 $('pending').onclick=nextPending;
 $('notes').oninput=()=>{
@@ -1588,15 +1806,16 @@ all('[data-vote]').forEach(el=>el.onclick=()=>{
 });
 function exportReview(){
   const clean=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\|/g,'&#124;').replace(/\r?\n/g,'<br>');
-  const out=['# Killeffect 击杀特效审核单','','历史基线为 main 的 6ba2669，包含工作区修复，按存档 ID 合并。已审 '+$('done').value+' / '+catalog.length+' 项。','',
+  const scope=reviewScope(),label=({live:'现有',reviewed:'本次新增',missing:'已移除',all:'全部'})[tab];
+  const out=['# Killeffect 击杀特效审核单 · '+label,'','按存档 ID 分项记录。已审 '+$('done').value+' / '+scope.length+' 项。','',
     '| 特效 | ID | 来源 | 决定 | 参考版本 | 备注 |','| --- | --- | --- | --- | --- | --- |'];
-  for(const e of catalog){
+  for(const e of scope){
     const rec=records[e.id]||{},v=e.versions.find(v=>v.mode===rec.mode);
     const row=[e.title,e.id,groups[e.group],decision(e,rec.vote),v?v.tag+' '+v.ref:'',rec.note];
     out.push('| '+row.map(clean).join(' | ')+' |');
   }
   const url=URL.createObjectURL(new Blob([out.join('\n')+'\n'],{type:'text/markdown;charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download='击杀特效审核单-'+$('done').value+'项已审.md';
+  const a=document.createElement('a');a.href=url;a.download='击杀特效审核单-'+label+'-'+$('done').value+'项已审.md';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 $('export').onclick=exportReview;
@@ -1611,8 +1830,11 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden)silence()});
 new ResizeObserver(()=>{if(current){resize();refresh();updateProgress()}}).observe($('stage'));
+const initialEffect=catalog.find(e=>e.id===location.hash.slice(1));
+if(initialEffect?.remove)tab='missing';
+if(location.hash==='#new')tab='reviewed';
 results=matching();
-openEffect(catalog.find(e=>e.id===location.hash.slice(1))||catalog[0],true);
+openEffect(initialEffect||results[0],true);
 requestAnimationFrame(animate);
 </script>
 </body>

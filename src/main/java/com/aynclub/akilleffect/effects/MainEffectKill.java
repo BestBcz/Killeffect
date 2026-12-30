@@ -58,6 +58,10 @@ public abstract class MainEffectKill implements Listener {
         return name;
     }
 
+    public String getDefaultDisplayName() {
+        return displayName;
+    }
+
     public String getDisplayName() {
         Object configuredName = Utils.gfc("messages", "effectKill." + name + ".name");
         if (configuredName instanceof String) {

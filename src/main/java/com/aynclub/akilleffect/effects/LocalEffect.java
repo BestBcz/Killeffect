@@ -4,9 +4,13 @@ import com.aynclub.akilleffect.Main;
 import com.aynclub.akilleffect.utils.MatchAudience;
 import com.aynclub.akilleffect.utils.User;
 import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.protocol.particle.Particle;
+import com.github.retrooper.packetevents.protocol.particle.type.ParticleTypes;
 import com.github.retrooper.packetevents.util.Vector3d;
+import com.github.retrooper.packetevents.util.Vector3f;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDestroyEntities;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerParticle;
 import io.github.retrooper.packetevents.util.SpigotReflectionUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Effect;
@@ -35,6 +39,11 @@ public abstract class LocalEffect extends MainEffectKill {
 
     @Override
     public final void update(User user) {
+        update(user, null);
+    }
+
+    @Override
+    public final void update(User user, User killer) {
         Player victim = user.getPlayer();
         if (victim == null) return;
         Location origin = victim.getLocation();
@@ -50,7 +59,7 @@ public abstract class LocalEffect extends MainEffectKill {
         }
         if (viewers.isEmpty()) return;
 
-        Scene scene = new Scene(origin, match, viewers);
+        Scene scene = new Scene(origin, match, viewers, killer == null ? null : killer.getPlayer());
         try {
             play(scene, victim);
         } finally {
@@ -75,20 +84,33 @@ public abstract class LocalEffect extends MainEffectKill {
 
     public final class Scene {
         private final Location origin;
+        private final double forwardX, forwardZ;
         private final MatchAudience match;
         private final List<Player> viewers;
         private final List<Integer> entities = new ArrayList<>();
         private BukkitTask task;
         private int age;
 
-        private Scene(Location origin, MatchAudience match, List<Player> viewers) {
+        private Scene(Location origin, MatchAudience match, List<Player> viewers, Player killer) {
             this.origin = origin;
             this.match = match;
             this.viewers = viewers;
+
+            // Freeze the horizontal line of attack before either player moves or respawns.
+            Location source = killer != null && killer.getWorld() == origin.getWorld() ? killer.getLocation() : origin;
+            double dx = origin.getX() - source.getX(), dz = origin.getZ() - source.getZ();
+            double length = Math.hypot(dx, dz);
+            double yaw = Math.toRadians(source.getYaw());
+            forwardX = length > 1e-6 ? dx / length : -Math.sin(yaw);
+            forwardZ = length > 1e-6 ? dz / length : Math.cos(yaw);
         }
 
         public Location at(double x, double y, double z) {
             return origin.clone().add(x, y, z);
+        }
+
+        public Location along(double side, double height, double forward) {
+            return at(forwardX * forward + forwardZ * side, height, forwardZ * forward - forwardX * side);
         }
 
         public int entityId() {
@@ -116,9 +138,31 @@ public abstract class LocalEffect extends MainEffectKill {
             broadcast(p -> p.spigot().playEffect(loc, type, 0, 0, 0, 0, 0, 0, 1, 128));
         }
 
+        public void particle(Location loc, Particle<?> particle, Vector3f offset, float speed, int count) {
+            Vector3d pos = position(loc);
+            broadcast(p -> send(p, new WrapperPlayServerParticle(particle, true, pos, offset, speed, count)));
+        }
+
+        public void dust(Location loc, int rgb) {
+            // In 1.8 a zero count selects a single colored particle. Zero red means default red.
+            float red = Math.max(1, (rgb >> 16) & 255) / 255f;
+            Vector3f color = new Vector3f(red, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+            particle(loc, new Particle<>(ParticleTypes.DUST), color, 1, 0);
+        }
+
         public void explode(Location loc) {
             particle(loc, Effect.EXPLOSION_HUGE);
             broadcast(p -> p.playSound(loc, Sound.EXPLODE, 4.0F, 0.7F));
+        }
+
+        /** Frame zero runs at the kill. All subsequent frames share the scene's one task. */
+        public void frames(int count, int interval, IntConsumer frame) {
+            frame.accept(0);
+            if (count > 1) {
+                animate((count - 1) * interval, tick -> {
+                    if (tick % interval == 0) frame.accept(tick / interval);
+                });
+            }
         }
 
         public void animate(int duration, IntConsumer frame) {

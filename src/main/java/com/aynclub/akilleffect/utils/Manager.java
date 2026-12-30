@@ -6,14 +6,24 @@ import com.aynclub.akilleffect.effect.color.Black2;
 import com.aynclub.akilleffect.effect.item.DropDiamond;
 import com.aynclub.akilleffect.effect.item.DropFlowers;
 import com.aynclub.akilleffect.effect.item.DropSoup;
+import com.aynclub.akilleffect.effect.particle.BloodBloom;
+import com.aynclub.akilleffect.effect.particle.BloodHelix;
+import com.aynclub.akilleffect.effect.particle.Disco;
+import com.aynclub.akilleffect.effect.particle.Dna;
+import com.aynclub.akilleffect.effect.particle.DragonBreath;
 import com.aynclub.akilleffect.effect.particle.Firework;
 import com.aynclub.akilleffect.effect.particle.FrostFlame;
 import com.aynclub.akilleffect.effect.particle.Heart;
+import com.aynclub.akilleffect.effect.particle.ParticleBurst;
+import com.aynclub.akilleffect.effect.particle.Pentagon;
 import com.aynclub.akilleffect.effect.particle.Rainbow;
 import com.aynclub.akilleffect.effect.particle.Redstone;
+import com.aynclub.akilleffect.effect.particle.SmokePulse;
 import com.aynclub.akilleffect.effect.particle.Spiral;
 import com.aynclub.akilleffect.effect.particle.TNT;
 import com.aynclub.akilleffect.effect.particle.TNTBreak;
+import com.aynclub.akilleffect.effect.particle.Treasure;
+import com.aynclub.akilleffect.effect.particle.Vortex;
 import com.aynclub.akilleffect.effect.particle.Wave;
 import com.aynclub.akilleffect.effect.particle.WoolBreak;
 import com.aynclub.akilleffect.effect.sound.Lightning;
@@ -71,7 +81,7 @@ public class Manager {
 
                 for (MainEffectKill effectKill : MainEffectKill.instanceList) {
                     String effectName = effectKill.getName();
-                    setConfigText(yaml, "effectKill." + effectName + ".name", getLocalizedEffectName(effectName));
+                    setConfigText(yaml, "effectKill." + effectName + ".name", getLocalizedEffectName(effectKill));
                     setConfigText(yaml, "effectKill." + effectName + ".description", getLocalizedEffectDescription(effectName, effectKill.getDescription()));
                 }
                 yaml.save();
@@ -97,8 +107,8 @@ public class Manager {
         }
     }
 
-    private static String getLocalizedEffectName(String effectName) {
-        switch (effectName.toLowerCase()) {
+    private static String getLocalizedEffectName(MainEffectKill effect) {
+        switch (effect.getName().toLowerCase()) {
             case "dropsoup":
                 return "&c蘑菇汤喷洒";
             case "dropdiamond":
@@ -148,7 +158,7 @@ public class Manager {
             case "firetrail":
                 return "&6火焰轨迹";
             default:
-                return "&c" + capitalizeFirstLetter(effectName);
+                return effect.getDefaultDisplayName();
         }
     }
 
@@ -234,7 +244,17 @@ public class Manager {
                 new Squid(),
                 new Satan(),
                 new Meteorite(),
-                new Black2()));
+                new Black2(),
+                new Pentagon(),
+                new DragonBreath(),
+                new Dna(),
+                new Treasure(),
+                new BloodHelix(),
+                new BloodBloom(),
+                new Disco(),
+                new Vortex(),
+                new SmokePulse()));
+        MainEffectKill.instanceList.addAll(ParticleBurst.createEffects());
 
         for (MainEffectKill effectKill : MainEffectKill.instanceList) {
             MainEffectKill.effectList.add(effectKill.getClass());
@@ -247,7 +267,7 @@ public class Manager {
 
     public CustomInventory buildInventory(User user) {
         return new CustomInventory(Main.getInstance(), "effectkill", false, null,
-                Utils.colorize(String.valueOf(Utils.gfc("messages", "menu.effectKill"))), 45).advManipule(customInventory -> {
+                Utils.colorize(String.valueOf(Utils.gfc("messages", "menu.effectKill"))), 54).advManipule(customInventory -> {
             if (user.getEffectKill() != null) {
                 ItemStack item = ItemsUtils.create(user.getEffectKill().getItemStack(),
                         Utils.colorize(String.valueOf(Utils.gfc("messages", "menu.effect"))) + user.getEffectKill().getDisplayName(),
